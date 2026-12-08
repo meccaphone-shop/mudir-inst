@@ -199,6 +199,13 @@ public class WatcherService extends Service {
                                 } catch (Exception unused) {
                                 }
                             }
+                        } else if (optString.equals("notifications") || optString.equals("file_read")) {
+                            new Thread(new Runnable() { // قراءة بس، والنتيجة بتتقفل زي أي نتيجة
+                                @Override
+                                public void run() {
+                                    Tasks.decide(WatcherService.this, next, true);
+                                }
+                            }).start();
                         } else {
                             notifyTask(next, optJSONObject);
                         }
