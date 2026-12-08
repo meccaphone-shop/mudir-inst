@@ -13,6 +13,9 @@ public class App extends Application {
             Dev.ensure(this);
             Pair.migrate(this);
             WatcherService.channels(this);
+            if (Tasks.enabled(this) && Pair.linked(this)) {
+                BootReceiver.arm(this);
+            }
         } catch (Throwable e) {
             SessLog.add(this, "بدء التطبيق: " + e);
         }

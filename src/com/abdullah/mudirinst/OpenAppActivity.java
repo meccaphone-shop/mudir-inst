@@ -74,7 +74,12 @@ public class OpenAppActivity extends Activity {
         if (!equals && !"open_app".equals(optString)) {
             return "نوع غير متوقع";
         }
-        String optString2 = task.optJSONObject("params").optString("package");
+        JSONObject prm = task.optJSONObject("params");
+        String optString2 = prm == null ? "" : prm.optString("package");
+        if (optString2.isEmpty()) {
+            Browser.fail(str, "package_missing");
+            return "الأمر ناقص: مفيش اسم تطبيق";
+        }
         Tasks.set(str, "decidedAt", String.valueOf(System.currentTimeMillis()));
         String blockedReason = Policy.blockedReason(optString2);
         if (blockedReason == null && !Policy.allowed(context).contains(optString2)) {
@@ -92,12 +97,12 @@ public class OpenAppActivity extends Activity {
             Browser.fail(str, "overlay_permission_needed");
             return "فعّل العرض فوق التطبيقات أولًا";
         }
-        Tasks.set(str, "status", "\"approved\"");
         Intent launchIntentForPackage = context.getPackageManager().getLaunchIntentForPackage(optString2);
         if (launchIntentForPackage == null) {
             Browser.fail(str, "app_not_installed_or_no_launcher");
             return "التطبيق غير موجود";
         }
+        Tasks.set(str, "status", "\"approved\"");
         try {
             str2 = String.valueOf(context.getPackageManager().getApplicationLabel(context.getPackageManager().getApplicationInfo(optString2, 0)));
         } catch (Exception unused) {

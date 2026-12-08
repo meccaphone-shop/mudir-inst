@@ -86,7 +86,7 @@ public final class Browser {
                     Tasks.set(str, "status", "\"done\"");
                     return;
                 }
-                fail(str, "no_active_session");
+                fail(str, "no_active_session: send browser_open first");
             }
         } catch (Exception e) {
             SessLog.add(optString + " فشل");

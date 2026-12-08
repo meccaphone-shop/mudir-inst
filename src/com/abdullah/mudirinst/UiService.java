@@ -736,6 +736,9 @@ public class UiService extends AccessibilityService {
         if ("screen_shot".equals(str)) {
             return uiService.shotFramesFree(jSONObject);
         }
+        if ("screen_read".equals(str)) {
+            return uiService.readFree();
+        }
         if ("ui_shot".equals(str)) {
             return uiService.shotFrames(jSONObject);
         }

@@ -189,13 +189,9 @@ public class BackendActivity extends Activity {
                         throw new Exception("القاعدة ردت " + back + "، غالبًا القواعد مش متظبطة");
                     }
                     Cfg.savePrev(BackendActivity.this, prev);
-                    try {
-                        if (!Pair.pairToken(BackendActivity.this).isEmpty()) {
-                            Pair.acceptKey(BackendActivity.this, "");
-                            note = " واتربط تاني على القاعدة الجديدة.";
-                        }
-                    } catch (Exception e2) {
-                        note = " الربط محتاج «كود جديد» وربط.";
+                    if (Pair.linked(BackendActivity.this)) {
+                        /* القاعدة الجديدة معناها حساب جهاز جديد ومعرّف جديد: الربط لازم يتعمل من الأول بالمفتاح. */
+                        note = " القاعدة اتغيرت: اربط الجهاز من جديد بنفس سطر مفتاح إنست.";
                     }
                 } catch (Exception e) {
                     Cfg.restore(BackendActivity.this, prev);

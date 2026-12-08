@@ -351,11 +351,7 @@ public class PairActivity extends Activity {
     private void checkAndApprove() {
         final String raw = this.keyInput.getText() == null ? "" : this.keyInput.getText().toString().trim();
         if (raw.isEmpty()) {
-            if (Pair.pairToken(this).length() < 64) {
-                Toast.makeText(this, "اضغط «كود جديد» الأول عشان يتولّد رمز الربط", Toast.LENGTH_LONG).show();
-                return;
-            }
-            confirmByCode();
+            Toast.makeText(this, "الربط بالكود اتقفل. الصق سطر مفتاح إنست اللي بيبدأ بـ " + Pair.KEY_PREFIX + " وبعدها اضغط «موافقة»", Toast.LENGTH_LONG).show();
             return;
         }
         this.approve.setEnabled(false);
@@ -384,26 +380,6 @@ public class PairActivity extends Activity {
                 });
             }
         }).start();
-    }
-
-    private void confirmByCode() {
-        try {
-            new AlertDialog.Builder(this)
-                    .setTitle("ربط من غير مفتاح")
-                    .setMessage("هيتربط الجهاز بالرمز اللي في الرسالة. صاحب الرمز هو اللي يقدر يبعت أوامر، والنتايج بتترجع له مشفّرة. مفيش حد تاني يقدر يتحكم في الجهاز.")
-                    .setPositiveButton("موافقة", new DialogInterface.OnClickListener() {
-                        @Override
-                        public void onClick(DialogInterface dialogInterface, int i) {
-                            doAccept("");
-                        }
-                    })
-                    .setNegativeButton("إلغاء", null)
-                    .setCancelable(false)
-                    .show();
-        } catch (Throwable e) {
-            SessLog.add(this, "نافذة الربط بالكود فشلت: " + e);
-            Safe.toast(this, "تعذر فتح نافذة التأكيد");
-        }
     }
 
     private void confirm(final String fingerprint, final String raw) {

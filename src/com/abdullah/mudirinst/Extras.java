@@ -27,6 +27,9 @@ final class Extras {
         if (pkg == null || pkg.isEmpty()) {
             return true;
         }
+        if (Policy.blockedReason(pkg) != null) {
+            return true;
+        }
         String low = pkg.toLowerCase(Locale.US);
         for (String s : BLOCK) {
             if (low.contains(s)) {

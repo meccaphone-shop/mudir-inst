@@ -801,12 +801,61 @@ public class MainActivity extends Activity {
 
     void act(final String str, final boolean z) {
         ((NotificationManager) getSystemService("notification")).cancel(str.hashCode());
-        new Thread(new Runnable() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda25
-            @Override // java.lang.Runnable
-            public final void run() {
-                MainActivity.this.m37lambda$act$25$comabdullahmudirinstMainActivity(str, z);
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                MainActivity.this.route(str, z);
             }
         }).start();
+    }
+
+    /** الموافقة من الشاشة الرئيسية لازم تمشي على نفس مسار الإشعار: لكل نوع شاشته أو تنفيذه. */
+    void route(String id, boolean approve) {
+        try {
+            if (!approve) {
+                final String msg = Tasks.decide(getApplicationContext(), id, false);
+                this.h.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        Safe.toast(MainActivity.this, msg);
+                    }
+                });
+                return;
+            }
+            JSONObject task = Api.task(getApplicationContext(), id);
+            if (task == null) {
+                Safe.toast(this, "الأمر مش موجود أو اتقفل");
+                return;
+            }
+            String type = task.optString("type");
+            Intent it;
+            if ("open_app".equals(type) || "ui_control".equals(type)) {
+                it = new Intent(this, OpenAppActivity.class);
+            } else if (Mutation.isMutation(type) || "ui_plan".equals(type)) {
+                it = new Intent(this, ConfirmActivity.class);
+            } else if (Browser.isBrowser(type)) {
+                it = new Intent(this, BrowserActivity.class).addFlags(805306368);
+            } else if (type.startsWith("ui_")) {
+                Tasks.set(id, "status", "\"pending\"");
+                JSONObject fresh = Api.task(getApplicationContext(), id);
+                UiRun.auto(id, fresh == null ? task : fresh);
+                return;
+            } else {
+                final String msg = Tasks.decide(getApplicationContext(), id, true);
+                this.h.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        Safe.toast(MainActivity.this, msg);
+                    }
+                });
+                return;
+            }
+            it.putExtra("id", id);
+            it.addFlags(268435456);
+            startActivity(it);
+        } catch (Exception e) {
+            Safe.toast(this, "تعذر فتح الأمر: " + e.getMessage());
+        }
     }
 
     /* JADX INFO: Access modifiers changed from: package-private */

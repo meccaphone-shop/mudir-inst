@@ -54,7 +54,7 @@ import org.json.JSONObject;
 /* JADX INFO: Access modifiers changed from: package-private */
 /* loaded from: classes.dex */
 public final class Collector {
-    static final String[] TYPES = {"wifi", "battery", "storage", "memory", "network", "internet", "device", "apps", "app_info", "browsers", "open_app", "ui_control", "ui_read", "ui_tap", "ui_type", "ui_scroll", "ui_back", "ui_screenshot", "ui_shot", "ui_close", "browser_open", "browser_fill_login", "browser_save_login", "browser_read", "browser_click", "browser_type", "browser_scroll", "browser_screenshot", "browser_back", "browser_close", "storage_full", "big_files", "files_list", "write_file", "apps_storage", "perms_report", "delete_file", "move_file", "uninstall_app", "set_brightness", "set_screen_timeout", "set_ringer", "set_volume", "ring_phone", "ui_plan", "ui_act", "app_log", "notifications", "file_read", "screen_shot"};
+    static final String[] TYPES = {"wifi", "battery", "storage", "memory", "network", "internet", "device", "apps", "app_info", "browsers", "open_app", "ui_control", "ui_read", "ui_tap", "ui_type", "ui_scroll", "ui_back", "ui_screenshot", "ui_shot", "ui_close", "browser_open", "browser_fill_login", "browser_save_login", "browser_read", "browser_click", "browser_type", "browser_scroll", "browser_screenshot", "browser_back", "browser_close", "storage_full", "big_files", "files_list", "write_file", "apps_storage", "perms_report", "delete_file", "move_file", "uninstall_app", "set_brightness", "set_screen_timeout", "set_ringer", "set_volume", "ring_phone", "ui_plan", "ui_act", "app_log", "notifications", "file_read", "screen_shot", "screen_read"};
     static final SimpleDateFormat DF = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US);
 
     Collector() {
@@ -471,6 +471,10 @@ public final class Collector {
         if ("screen_shot".equals(str)) {
             return UiService.exec("screen_shot", jSONObject == null ? new JSONObject() : jSONObject);
         }
+        /* قراءة الشجرة النصية من غير جلسة: نفس شروط التصوير الحر. */
+        if ("screen_read".equals(str)) {
+            return UiService.exec("screen_read", jSONObject == null ? new JSONObject() : jSONObject);
+        }
         str.hashCode();
         char c = 65535;
         switch (str.hashCode()) {
@@ -613,7 +617,7 @@ public final class Collector {
             case 16:
                 return network(context);
             default:
-                throw new IllegalArgumentException("unsupported type");
+                throw new IllegalArgumentException("unsupported_type: " + str);
         }
     }
 

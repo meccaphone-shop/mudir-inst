@@ -39,9 +39,8 @@ final class Tasks {
             Net.patch(context, "/res/" + Auth.uid(context) + "/" + id,
                     "{\"enc\":" + env.toString() + "}");
         } else {
-            String body = "{\"result\":" + payload.toString()
-                    + ",\"tokenHash\":" + JSONObject.quote(Pair.tokenHash(context)) + "}";
-            Net.patch(context, "/res/" + Auth.uid(context) + "/" + id, body);
+            /* وضع الكود اتقفل خلاص: مفيش أي مسار يكتب نتيجة مقروءة في القاعدة. */
+            throw new IllegalStateException("code_mode_removed");
         }
     }
 
