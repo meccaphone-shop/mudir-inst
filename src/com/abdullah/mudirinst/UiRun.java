@@ -26,14 +26,14 @@ public final class UiRun {
                 if (optString.equals("ui_close")) {
                     JSONObject jSONObject2 = new JSONObject();
                     jSONObject2.put("closed", true);
-                    Tasks.set(str, "result", jSONObject2.toString());
+                    Tasks.setEnc(str, jSONObject2);
                     Tasks.set(str, "status", "\"done\"");
                     UiSess.end("أغلقتها مهمة إغلاق");
                     return;
                 }
                 JSONObject exec = UiService.exec(optString, jSONObject.optJSONObject("params") == null ? new JSONObject() : jSONObject.optJSONObject("params"));
                 UiSess.action(optString, true, null);
-                Tasks.set(str, "result", exec.toString());
+                Tasks.setEnc(str, exec);
                 Tasks.set(str, "status", "\"done\"");
             }
         } catch (Exception e) {

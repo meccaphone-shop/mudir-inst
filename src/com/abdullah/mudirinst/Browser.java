@@ -75,14 +75,14 @@ public final class Browser {
                     if (optString.equals("browser_close")) {
                         JSONObject jSONObject2 = new JSONObject();
                         jSONObject2.put("closed", true);
-                        Tasks.set(str, "result", jSONObject2.toString());
+                        Tasks.setEnc(str, jSONObject2);
                         Tasks.set(str, "status", "\"done\"");
                         Sess.end("أغلقتها مهمة إغلاق");
                         return;
                     }
                     JSONObject exec = host.exec(optString, jSONObject.optJSONObject("params") == null ? new JSONObject() : jSONObject.optJSONObject("params"));
                     SessLog.add(optString + " نجح");
-                    Tasks.set(str, "result", exec.toString());
+                    Tasks.setEnc(str, exec);
                     Tasks.set(str, "status", "\"done\"");
                     return;
                 }
@@ -160,7 +160,7 @@ public final class Browser {
             sb.append("بدأت جلسة متصفح");
             sb.append(equals ? " (تعبئة دخول محفوظ)" : ": " + jSONObject.optString("url"));
             SessLog.add(context, sb.toString());
-            Tasks.set(str, "result", exec.toString());
+            Tasks.setEnc(str, exec);
             Tasks.set(str, "status", "\"done\"");
             return null;
         } catch (Exception e) {

@@ -29,14 +29,15 @@ final class Tasks {
         context.getSharedPreferences("p", 0).edit().putBoolean("enabled", on).apply();
     }
 
-    /** النتيجة بتتخزن مشفّرة بمفتاح إنست العام. */
+    /** النتيجة بتتخزن مشفّرة بمفتاح إنست العام في وضع المفتاح (من غير أي هاش)، وبنص صريح في وضع الكود.
+        أي أمر بيرجّع نتيجة لازم يعدي من هنا، وإلا النتيجة بتتكتب في القاعدة مقروءة. */
     static void setEnc(String id, JSONObject payload) throws Exception {
         Context context = Api.ctx();
         if (Pair.keyMode(context)) {
             JSONObject env = Crypto.seal(Pair.ownerPub(context), payload.toString());
             env.put("m", "key");
             Net.patch(context, "/res/" + Auth.uid(context) + "/" + id,
-                    "{\"enc\":" + env.toString() + ",\"tokenHash\":" + JSONObject.quote(Pair.tokenHash(context)) + "}");
+                    "{\"enc\":" + env.toString() + "}");
         } else {
             String body = "{\"result\":" + payload.toString()
                     + ",\"tokenHash\":" + JSONObject.quote(Pair.tokenHash(context)) + "}";

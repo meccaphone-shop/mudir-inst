@@ -57,7 +57,6 @@ final class Pair {
                 SessLog.add(context, "قراءة الكود قبل الكتابة فشلت، هنكتب على طول: " + e.getMessage());
             }
             long now = System.currentTimeMillis();
-            String pairToken = hex32() + hex32();
             JSONObject o = new JSONObject();
             o.put("devUid", devUid);
             o.put("deviceId", Dev.id(context));
@@ -81,7 +80,6 @@ final class Pair {
             context.getSharedPreferences(Dev.PREFS, 0).edit()
                     .putString("code", candidate)
                     .putLong("codeAt", now)
-                    .putString("pairToken", pairToken)
                     .putString("devUid", devUid)
                     .putString("devFp", devFp)
                     .apply();
@@ -96,7 +94,6 @@ final class Pair {
         if (code.isEmpty()) {
             code = "------";
         }
-        String token = pairToken(context);
         String devUid = context.getSharedPreferences(Dev.PREFS, 0).getString("devUid", "");
         String devFp = context.getSharedPreferences(Dev.PREFS, 0).getString("devFp", "");
         return "أنا صاحب الحساب ده، وانت إنستي. اربط التطبيق اللي على جهازي بحسابي.\n\n"
@@ -104,17 +101,14 @@ final class Pair {
                 + "1. اعمل مشروع Firebase جديد مجاني، وفعّل Email/Password.\n"
                 + "2. اعمل Realtime Database، وخد رابطها.\n"
                 + "3. الصق القواعد من زرار «انسخ القواعد» في شاشة «إعدادات الباكند» في التطبيق.\n"
-                + "4. اعمل مشروع Apps Script، والصق الكود من زرار «انسخ السكربت» في نفس الشاشة، وغيّر أول سطر لرابط القاعدة.\n"
-                + "5. انشره تطبيق ويب: التنفيذ باسمي، الوصول: أي شخص، وخد رابط /exec.\n"
-                + "6. ابعتلي بلوك الإعدادات اللي تحت، وأنا هحطه في نفس الشاشة.\n\n"
+                + "4. ابعتلي بلوك الإعدادات اللي تحت، وأنا هحطه في نفس الشاشة.\n"
+                + "5. بعد كده ابعتلي سطر مفتاحك اللي بيبدأ بـ " + KEY_PREFIX + " — ده المفتاح اللي هتوقّع بيه كل أمر، وأنا هلصقه في شاشة الربط وأضغط «موافقة». من غيره الربط مش هيكمل.\n\n"
                 + "MUDIRCFG\n"
                 + "db=رابط القاعدة\n"
                 + "key=مفتاح الويب\n"
-                + "cmd=رابط /exec\n"
                 + "dev=" + devUid + "\n"
                 + "fp=" + devFp + "\n\n"
                 + "الكود: " + code + "\n"
-                + (token.isEmpty() ? "" : "رمز الربط: " + CODE_PREFIX + token + "\n")
                 + (devUid.isEmpty() ? "" : "معرّف الجهاز: " + devUid + "\n")
                 + (devFp.isEmpty() ? "" : "بصمة الجهاز: " + devFp);
     }
@@ -171,11 +165,9 @@ final class Pair {
         String mode;
         String salt = "";
         if (byCode) {
-            String token = tokenPart(context);
-            pub = Dev.pub();
-            fp = fingerprint(pub);
-            mode = "code";
-            salt = token.substring(32, 64);
+            /* الربط بالكود اتقفل: كان بيعتمد على هاش منشور في عقدة مفتوحة، فالهاش نفسه بقى كلمة السر.
+               كل ربط جديد لازم مفتاح إنست، والأوامر بتتوقّع بالمفتاح الخاص اللي معاه هو بس. */
+            throw new Exception("الربط بالكود اتقفل. الصق سطر مفتاح إنست اللي بيبدأ بـ " + KEY_PREFIX + " وبعدها اضغط «موافقة»");
         } else {
             pub = normalize(line);
             fp = checkKey(pub);
@@ -382,6 +374,7 @@ final class Pair {
             dev.put("pub", Dev.pub());
             dev.put("model", Build.MODEL);
             dev.put("app", app);
+            dev.put("mode", keyMode(context) ? "key" : "code");
             dev.put("lastSeen", System.currentTimeMillis());
             if (!context.getSharedPreferences(Dev.PREFS, 0).contains("devCreated")) {
                 dev.put("createdAt", System.currentTimeMillis());

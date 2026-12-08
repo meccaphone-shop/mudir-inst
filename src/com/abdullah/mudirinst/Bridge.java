@@ -6,7 +6,7 @@ final class Bridge {
                 "\"cmd\": {\n" +
                 "  \"$devUid\": {\n" +
                 "    \".read\": \"auth != null && auth.uid === $devUid\",\n" +
-                "    \".write\": \"newData.child('tokenHash').val() != null && newData.child('tokenHash').val() === root.child('pub').child($devUid).child('tokenHash').val()\"\n" +
+                "    \".write\": \"(newData.child('sig').val() != null && auth != null) || (newData.child('tokenHash').val() != null && newData.child('tokenHash').val() === root.child('pub').child($devUid).child('tokenHash').val())\"\n" +
                 "  }\n" +
                 "},\n" +
                 "\"pub\": {\n" +
@@ -17,7 +17,7 @@ final class Bridge {
                 "},\n" +
                 "\"res\": {\n" +
                 "  \"$devUid\": {\n" +
-                "    \".read\": \"auth != null && (auth.uid === $devUid || (query.orderBy === 'tokenHash' && query.equalTo === root.child('pub').child($devUid).child('tokenHash').val()))\",\n" +
+                "    \".read\": \"auth != null && (auth.uid === $devUid || (query.orderBy === 'tokenHash' && query.equalTo === root.child('pub').child($devUid).child('tokenHash').val()) || root.child('dev').child($devUid).child('mode').val() === 'key')\",\n" +
                 "    \"$cmdId\": {\n" +
                 "      \".write\": \"auth != null && auth.uid === $devUid\"\n" +
                 "    }\n" +
