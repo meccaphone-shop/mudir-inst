@@ -44,6 +44,7 @@ final class Bridge {
                 "\"owners\": {\n" +
                 "  \"$fp\": {\n" +
                 "    \"devices\": {\n" +
+                "      \".read\": \"auth != null\",\n" +
                 "      \"$devUid\": {\n" +
                 "        \".read\": \"auth != null\",\n" +
                 "        \".write\": \"auth != null && auth.uid === $devUid\"\n" +
