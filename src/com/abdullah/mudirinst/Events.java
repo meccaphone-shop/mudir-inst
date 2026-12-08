@@ -115,6 +115,8 @@ final class Events {
             JSONObject env = Crypto.seal(Pair.ownerPub(context), payload.toString());
             env.put("m", "key");
             JSONObject record = new JSONObject();
+            /* الوقت في الواضح عشان القاعدة تقدر ترتّب عليه (indexOn)، والمحتوى جوّه المقفول. */
+            record.put("at", at);
             record.put("enc", env);
             Net.put(context, "/ev/" + Auth.uid(context) + "/" + id, record.toString());
             pushed++;
