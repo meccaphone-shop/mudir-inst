@@ -189,6 +189,18 @@ public class MainActivity extends Activity {
                 MainActivity.this.m42lambda$onCreate$2$comabdullahmudirinstMainActivity(view);
             }
         }));
+        card2.addView(permRow("الاتصال (لأكواد USSD)".concat(checkSelfPermission("android.permission.CALL_PHONE") == PackageManager.PERMISSION_GRANTED ? " (مفعّل)" : ""), "السماح", new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                MainActivity.this.requestPermissions(new String[]{"android.permission.CALL_PHONE"}, 3);
+            }
+        }));
+        card2.addView(permRow("حالة الهاتف (لقراءة شرائح SIM)".concat(checkSelfPermission("android.permission.READ_PHONE_STATE") == PackageManager.PERMISSION_GRANTED ? " (مفعّل)" : ""), "السماح", new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                MainActivity.this.requestPermissions(new String[]{"android.permission.READ_PHONE_STATE"}, 4);
+            }
+        }));
         card2.addView(permRow("الموقع (لقراءة اسم شبكة الواي فاي)", "السماح", new View.OnClickListener() { // from class: com.abdullah.mudirinst.MainActivity$$ExternalSyntheticLambda14
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {

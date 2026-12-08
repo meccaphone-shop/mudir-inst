@@ -728,6 +728,108 @@ public class UiService extends AccessibilityService {
     }
 
     /* JADX INFO: Access modifiers changed from: package-private */
+    /**
+     * إجابة قائمة USSD مفتوحة على الشاشة. الاختيار بييجي من برّه كرقم، ومفيش أي اختيار افتراضي،
+     * ومفيش أي محاولة لو مفيش قائمة USSD فعلًا على الشاشة.
+     */
+    JSONObject ussdAnswer(JSONObject p) throws Exception {
+        String option = p == null ? "" : p.optString("option").trim();
+        if (!option.matches("[0-9]{1,2}")) {
+            throw new IllegalArgumentException("option_required: الاختيار لازم رقم القائمة نفسه، مش كلمة");
+        }
+        AccessibilityNodeInfo r = getRootInActiveWindow();
+        if (r == null) {
+            throw new IllegalStateException("no_ussd_dialog: مفيش أي شاشة قدامي");
+        }
+        String pkg = r.getPackageName() == null ? "" : r.getPackageName().toString();
+        if (!ussdWindow(pkg)) {
+            throw new IllegalStateException("no_ussd_dialog: الشاشة اللي قدامي مش شاشة USSD (" + pkg + ")");
+        }
+        AccessibilityNodeInfo field = null;
+        AccessibilityNodeInfo send = null;
+        for (AccessibilityNodeInfo n : nodes(r)) {
+            if (field == null && n.isEditable() && n.isVisibleToUser() && !sensitive(n)) {
+                field = n;
+            }
+            if (send == null && n.isClickable() && n.isVisibleToUser() && sendLabel(n)) {
+                send = n;
+            }
+        }
+        if (field == null) {
+            throw new IllegalStateException("no_ussd_input: مفيش خانة إدخال في القائمة");
+        }
+        if (send == null) {
+            throw new IllegalStateException("no_ussd_send: مفيش زرار إرسال في القائمة");
+        }
+        String before = texts(r);
+        field.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+        Bundle b = new Bundle();
+        b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, option);
+        if (!field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b)) {
+            throw new IllegalStateException("set_text_failed");
+        }
+        Thread.sleep(250L);
+        if (!tapNode(send)) {
+            throw new IllegalStateException("send_failed");
+        }
+        String after = before;
+        long until = System.currentTimeMillis() + 12000L;
+        while (System.currentTimeMillis() < until) {
+            Thread.sleep(500L);
+            AccessibilityNodeInfo now = getRootInActiveWindow();
+            if (now == null) {
+                after = "";
+                break;
+            }
+            String t = texts(now);
+            if (!t.equals(before)) {
+                after = t;
+                break;
+            }
+        }
+        boolean menu = Ussd.looksMenu(after);
+        JSONObject o = new JSONObject();
+        o.put("answered", true);
+        o.put("option", option);
+        o.put("reply", after);
+        o.put("kind", after.isEmpty() ? "ended" : (menu ? "menu" : "text"));
+        o.put("needsChoice", !after.isEmpty() && menu);
+        SessLog.add(this, "USSD اختيار " + option + ": " + Ussd.clip(after));
+        return o;
+    }
+
+    /** هل الباكدج دي بتاعة شاشة USSD: تليفون/دايلر/تلكوم، ومش تطبيقنا، ومش محجوبة. */
+    private boolean ussdWindow(String pkg) {
+        String p = pkg.toLowerCase(Locale.US);
+        if (p.isEmpty() || p.equals(getPackageName().toLowerCase(Locale.US))) {
+            return false;
+        }
+        if (Policy.blockedReason(p) != null) {
+            return false;
+        }
+        return p.contains("phone") || p.contains("dialer") || p.contains("telecom") || p.contains("incallui");
+    }
+
+    private boolean sendLabel(AccessibilityNodeInfo n) {
+        String s = (n.getText() == null ? "" : n.getText().toString()) + " "
+                + (n.getContentDescription() == null ? "" : n.getContentDescription().toString());
+        String l = s.toLowerCase(Locale.US);
+        return l.contains("send") || l.contains("ok") || l.contains("confirm") || l.contains("reply")
+                || s.contains("إرسال") || s.contains("ارسال") || s.contains("موافق") || s.contains("تم") || s.contains("رد");
+    }
+
+    private String texts(AccessibilityNodeInfo r) {
+        StringBuilder sb = new StringBuilder();
+        for (AccessibilityNodeInfo n : nodes(r)) {
+            if (n.getText() != null) {
+                sb.append(n.getText()).append('\n');
+            } else if (n.getContentDescription() != null) {
+                sb.append(n.getContentDescription()).append('\n');
+            }
+        }
+        return sb.toString().trim();
+    }
+
     public static JSONObject exec(String str, JSONObject jSONObject) throws Exception {
         UiService uiService = inst;
         if (uiService == null) {
@@ -738,6 +840,9 @@ public class UiService extends AccessibilityService {
         }
         if ("screen_read".equals(str)) {
             return uiService.readFree();
+        }
+        if ("ussd_answer".equals(str)) {
+            return uiService.ussdAnswer(jSONObject);
         }
         if ("ui_shot".equals(str)) {
             return uiService.shotFrames(jSONObject);
