@@ -2,26 +2,55 @@ package com.abdullah.mudirinst;
 
 /** القواعد وكود الجسر، بيتنسخوا من شاشة إعدادات الباكند بدل ما يبقوا جوه الرسالة. */
 final class Bridge {
-    static final String RULES =                 "\"cmd\": {\n"
-                + "  \"$devUid\": {\n"
-                + "    \".read\": \"auth != null && auth.uid === $devUid\",\n"
-                + "    \".write\": \"newData.child('tokenHash').val() != null && newData.child('tokenHash').val() === root.child('pub').child($devUid).child('tokenHash').val()\"\n"
-                + "  }\n"
-                + "},\n"
-                + "\"pub\": {\n"
-                + "  \"$devUid\": {\n"
-                + "    \".read\": true,\n"
-                + "    \".write\": \"auth != null && auth.uid === $devUid\"\n"
-                + "  }\n"
-                + "},\n"
-                + "\"res\": {\n"
-                + "  \"$devUid\": {\n"
-                + "    \".read\": \"auth != null && (auth.uid === $devUid || (query.orderBy === 'tokenHash' && query.equalTo === root.child('pub').child($devUid).child('tokenHash').val()))\",\n"
-                + "    \"$cmdId\": {\n"
-                + "      \".write\": \"auth != null && auth.uid === $devUid\"\n"
-                + "    }\n"
-                + "  }\n"
-                + "}";
+    static final String RULES =
+                "\"cmd\": {\n" +
+                "  \"$devUid\": {\n" +
+                "    \".read\": \"auth != null && auth.uid === $devUid\",\n" +
+                "    \".write\": \"newData.child('tokenHash').val() != null && newData.child('tokenHash').val() === root.child('pub').child($devUid).child('tokenHash').val()\"\n" +
+                "  }\n" +
+                "},\n" +
+                "\"pub\": {\n" +
+                "  \"$devUid\": {\n" +
+                "    \".read\": true,\n" +
+                "    \".write\": \"auth != null && auth.uid === $devUid\"\n" +
+                "  }\n" +
+                "},\n" +
+                "\"res\": {\n" +
+                "  \"$devUid\": {\n" +
+                "    \".read\": \"auth != null && (auth.uid === $devUid || (query.orderBy === 'tokenHash' && query.equalTo === root.child('pub').child($devUid).child('tokenHash').val()))\",\n" +
+                "    \"$cmdId\": {\n" +
+                "      \".write\": \"auth != null && auth.uid === $devUid\"\n" +
+                "    }\n" +
+                "  }\n" +
+                "},\n" +
+                "\"pair\": {\n" +
+                "  \"$code\": {\n" +
+                "    \".read\": \"auth != null\",\n" +
+                "    \".write\": \"auth != null\"\n" +
+                "  }\n" +
+                "},\n" +
+                "\"link\": {\n" +
+                "  \"$devUid\": {\n" +
+                "    \".read\": \"auth != null && auth.uid === $devUid\",\n" +
+                "    \".write\": \"auth != null && auth.uid === $devUid\"\n" +
+                "  }\n" +
+                "},\n" +
+                "\"dev\": {\n" +
+                "  \"$devUid\": {\n" +
+                "    \".read\": \"auth != null && auth.uid === $devUid\",\n" +
+                "    \".write\": \"auth != null && auth.uid === $devUid\"\n" +
+                "  }\n" +
+                "},\n" +
+                "\"owners\": {\n" +
+                "  \"$fp\": {\n" +
+                "    \"devices\": {\n" +
+                "      \"$devUid\": {\n" +
+                "        \".read\": \"auth != null\",\n" +
+                "        \".write\": \"auth != null && auth.uid === $devUid\"\n" +
+                "      }\n" +
+                "    }\n" +
+                "  }\n" +
+                "}\n";
     static final String SCRIPT =                 "var DB='رابط القاعدة';\n"
                 + "function doGet(e){try{\n"
                 + "var p=e.parameter||{},d=p.d||'',t=(p.t||'').toLowerCase(),c=p.c||'',v=p.v||'{}',x;\n"

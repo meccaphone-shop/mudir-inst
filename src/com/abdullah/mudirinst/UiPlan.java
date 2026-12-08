@@ -284,12 +284,57 @@ public final class UiPlan {
         Code decompiled incorrectly, please refer to instructions dump.
         To view partially-correct add '--show-bad-code' argument
     */
-    public static org.json.JSONObject run(android.content.Context r12, org.json.JSONObject r13) throws java.lang.Exception {
-        /*
-            Method dump skipped, instructions count: 246
-            To view this dump add '--comments-level debug' option
-        */
-        throw new UnsupportedOperationException("Method not decompiled: com.abdullah.mudirinst.UiPlan.run(android.content.Context, org.json.JSONObject):org.json.JSONObject");
+    public static JSONObject run(Context context, JSONObject jSONObject) throws Exception {
+        validate(context, jSONObject);
+        String optString = jSONObject.optString("package", "");
+        if (!UiService.enabled()) {
+            throw new IllegalStateException("accessibility_not_enabled");
+        }
+        Intent launchIntentForPackage = context.getPackageManager().getLaunchIntentForPackage(optString);
+        if (launchIntentForPackage == null) {
+            throw new IllegalArgumentException("app_not_installed_or_no_launcher");
+        }
+        String labelOf = labelOf(context, optString);
+        JSONArray jSONArray = jSONObject.getJSONArray("steps");
+        JSONArray jSONArray2 = new JSONArray();
+        String str = null;
+        int i = 0;
+        UiSess.start(context, optString, labelOf);
+        cur = optString;
+        try {
+            launchIntentForPackage.addFlags(268435456);
+            context.startActivity(launchIntentForPackage);
+            String guardForeground = guardForeground(optString);
+            if (guardForeground != null) {
+                str = guardForeground;
+            } else {
+                Thread.sleep(1200L);
+                for (int i2 = 0; i2 < jSONArray.length(); i2++) {
+                    JSONObject jSONObject2 = jSONArray.getJSONObject(i2);
+                    String step = step(context, optString, jSONObject2);
+                    if (step != null) {
+                        str = step;
+                        i = i2 + 1;
+                        break;
+                    }
+                    jSONArray2.put(jSONObject2.optString("do"));
+                }
+            }
+        } finally {
+            UiSess.end(str == null ? "" : "فشلت الخطة");
+            cur = "";
+        }
+        JSONObject jSONObject3 = new JSONObject();
+        jSONObject3.put("ok", str == null);
+        jSONObject3.put("package", optString);
+        jSONObject3.put("label", labelOf);
+        jSONObject3.put("steps_done", jSONArray2.length());
+        jSONObject3.put("steps", jSONArray2);
+        if (str != null) {
+            jSONObject3.put("failed_at", i);
+            jSONObject3.put("error", str);
+        }
+        return jSONObject3;
     }
 
     static String step(Context context, String str, JSONObject jSONObject) {

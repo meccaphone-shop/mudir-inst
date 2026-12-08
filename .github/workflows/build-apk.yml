@@ -14,7 +14,38 @@ jobs:
           java-version: '17'
       - name: Build unsigned APK
         run: bash build-ci.sh
+      - name: Sign APK (only when the signing secrets are configured)
+        id: sign
+        env:
+          KS_B64: ${{ secrets.MUDIR_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.MUDIR_KS_PASS }}
+          KS_ALIAS: ${{ secrets.MUDIR_KS_ALIAS }}
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "No signing secrets set - unsigned artifact only."
+            exit 0
+          fi
+          SDK=${ANDROID_HOME:-$ANDROID_SDK_ROOT}
+          BT=$SDK/build-tools/34.0.0
+          echo "$KS_B64" | base64 -d > /tmp/ks.jks
+          $BT/apksigner sign --ks /tmp/ks.jks --ks-pass "pass:$KS_PASS" \
+            --ks-key-alias "${KS_ALIAS:-mudir}" \
+            --out out/mudir-inst-signed.apk out/mudir-inst-unsigned.apk
+          rm -f /tmp/ks.jks
+          $BT/apksigner verify --print-certs out/mudir-inst-signed.apk
+          sha256sum out/mudir-inst-signed.apk | tee out/mudir-inst-signed.apk.sha256
+          echo "signed=true" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: mudir-inst-unsigned
-          path: out/mudir-inst-unsigned.apk
+          path: |
+            out/mudir-inst-unsigned.apk
+            out/mudir-inst-unsigned.apk.sha256
+      - uses: actions/upload-artifact@v4
+        if: steps.sign.outputs.signed == 'true'
+        with:
+          name: mudir-inst-signed
+          path: |
+            out/mudir-inst-signed.apk
+            out/mudir-inst-signed.apk.sha256
