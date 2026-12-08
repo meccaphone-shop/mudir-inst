@@ -545,6 +545,11 @@ public class UiService extends AccessibilityService {
     }
 
     JSONObject screenshot() throws Exception {
+        return shot(540, null, 0);
+    }
+
+    /* تصوير الشاشة بدقة وقص اختياريين. بيشارك نفس شروط screenshot: جلسة شغالة، نفس التطبيق، ومن غير حقول باسورد. */
+    JSONObject shot(int i, int[] iArr, int i2) throws Exception {
         Bitmap bitmap;
         ByteArrayOutputStream byteArrayOutputStream;
         AccessibilityNodeInfo guardedRoot = guardedRoot();
@@ -577,8 +582,8 @@ public class UiService extends AccessibilityService {
             }
 
             @Override // android.accessibilityservice.AccessibilityService.TakeScreenshotCallback
-            public void onFailure(int i) {
-                strArr[0] = "screenshot_failed_" + i;
+            public void onFailure(int i3) {
+                strArr[0] = "screenshot_failed_" + i3;
                 countDownLatch.countDown();
             }
         });
@@ -589,26 +594,89 @@ public class UiService extends AccessibilityService {
             }
             throw new IllegalStateException(str);
         }
-        int min = Math.min(540, bitmap.getWidth());
-        int height = (bitmap.getHeight() * min) / bitmap.getWidth();
-        Bitmap createScaledBitmap = Bitmap.createScaledBitmap(bitmap, min, height, true);
-        int i = 60;
+        if (iArr != null) {
+            int max = Math.max(0, iArr[0]);
+            int max2 = Math.max(0, iArr[1]);
+            int min = Math.min(bitmap.getWidth(), iArr[2]);
+            int min2 = Math.min(bitmap.getHeight(), iArr[3]);
+            if (min - max < 32 || min2 - max2 < 32) {
+                throw new IllegalArgumentException("crop too small");
+            }
+            bitmap = Bitmap.createBitmap(bitmap, max, max2, min - max, min2 - max2);
+        }
+        int min3 = Math.min(i, bitmap.getWidth());
+        int height = (bitmap.getHeight() * min3) / bitmap.getWidth();
+        Bitmap createScaledBitmap = Bitmap.createScaledBitmap(bitmap, min3, height, true);
+        int i4 = i2 > 0 ? i2 : 60;
         do {
             byteArrayOutputStream = new ByteArrayOutputStream();
-            createScaledBitmap.compress(Bitmap.CompressFormat.JPEG, i, byteArrayOutputStream);
-            i -= 15;
+            createScaledBitmap.compress(Bitmap.CompressFormat.JPEG, i4, byteArrayOutputStream);
+            i4 -= 15;
             if (byteArrayOutputStream.size() <= 150000) {
                 break;
             }
-        } while (i > 10);
-        SessLog.add(this, "صورة شاشة " + min + "×" + height + " لـ" + UiSess.label);
+        } while (i4 > 10);
+        SessLog.add(this, "صورة شاشة " + min3 + "×" + height + (iArr != null ? " (قص)" : "") + " لـ" + UiSess.label);
         JSONObject jSONObject = new JSONObject();
         jSONObject.put("format", "jpeg_base64");
-        jSONObject.put("width", min);
+        jSONObject.put("width", min3);
         jSONObject.put("height", height);
         jSONObject.put("package", UiSess.pkg);
         jSONObject.put("image", Base64.encodeToString(byteArrayOutputStream.toByteArray(), 2));
         return jSONObject;
+    }
+
+    /* أمر ui_shot: صورة أو لغاية ٣ صور، بقص ودقة محددة، ومعاها شجرة العناصر لو طلب. */
+    JSONObject shotFrames(JSONObject jSONObject) throws Exception {
+        int optInt = jSONObject.optInt("max_width", 720);
+        if (optInt < 240) {
+            optInt = 240;
+        }
+        if (optInt > 1080) {
+            optInt = 1080;
+        }
+        int optInt2 = jSONObject.optInt("quality", 0);
+        if (optInt2 != 0 && (optInt2 < 30 || optInt2 > 90)) {
+            throw new IllegalArgumentException("quality 30..90");
+        }
+        int optInt3 = jSONObject.optInt("frames", 1);
+        if (optInt3 < 1 || optInt3 > 3) {
+            throw new IllegalArgumentException("frames 1..3");
+        }
+        int optInt4 = jSONObject.optInt("interval_ms", 800);
+        if (optInt4 < 300 || optInt4 > 3000) {
+            throw new IllegalArgumentException("interval_ms 300..3000");
+        }
+        int[] iArr = null;
+        JSONArray optJSONArray = jSONObject.optJSONArray("crop");
+        if (optJSONArray != null) {
+            if (optJSONArray.length() != 4) {
+                throw new IllegalArgumentException("crop needs 4 numbers");
+            }
+            iArr = new int[]{optJSONArray.getInt(0), optJSONArray.getInt(1), optJSONArray.getInt(2), optJSONArray.getInt(3)};
+        }
+        JSONArray jSONArray = new JSONArray();
+        for (int i = 0; i < optInt3; i++) {
+            JSONObject shot = shot(optInt, iArr, optInt2);
+            shot.put("ts", System.currentTimeMillis());
+            jSONArray.put(shot);
+            if (i + 1 < optInt3) {
+                Thread.sleep(optInt4);
+            }
+        }
+        JSONObject jSONObject2 = new JSONObject();
+        jSONObject2.put("format", "jpeg_base64");
+        jSONObject2.put("count", jSONArray.length());
+        jSONObject2.put("package", UiSess.pkg);
+        jSONObject2.put("label", UiSess.label);
+        jSONObject2.put("mode", Pair.keyMode(this) ? "key" : "code");
+        jSONObject2.put("frames", jSONArray);
+        if (jSONObject.optBoolean("with_tree")) {
+            JSONObject read = read();
+            jSONObject2.put("elements", read.optJSONArray("elements"));
+            jSONObject2.put("text", read.optString("text"));
+        }
+        return jSONObject2;
     }
 
     /* JADX INFO: Access modifiers changed from: package-private */
@@ -616,6 +684,9 @@ public class UiService extends AccessibilityService {
         UiService uiService = inst;
         if (uiService == null) {
             throw new IllegalStateException("accessibility_not_enabled");
+        }
+        if ("ui_shot".equals(str)) {
+            return uiService.shotFrames(jSONObject);
         }
         str.hashCode();
         char c = 65535;
