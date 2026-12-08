@@ -547,7 +547,12 @@ public class UiService extends AccessibilityService {
     JSONObject screenshot() throws Exception {
         Bitmap bitmap;
         ByteArrayOutputStream byteArrayOutputStream;
-        Iterator<AccessibilityNodeInfo> it = nodes(guardedRoot()).iterator();
+        AccessibilityNodeInfo guardedRoot = guardedRoot();
+        String foregroundPkg = foregroundPkg();
+        if (foregroundPkg == null || !foregroundPkg.equals(UiSess.pkg)) {
+            throw new IllegalStateException("not_in_approved_app");
+        }
+        Iterator<AccessibilityNodeInfo> it = nodes(guardedRoot).iterator();
         while (it.hasNext()) {
             if (sensitive(it.next())) {
                 throw new IllegalStateException("screenshot refused: a password field is on the screen");
@@ -596,10 +601,12 @@ public class UiService extends AccessibilityService {
                 break;
             }
         } while (i > 10);
+        SessLog.add(this, "صورة شاشة " + min + "×" + height + " لـ" + UiSess.label);
         JSONObject jSONObject = new JSONObject();
         jSONObject.put("format", "jpeg_base64");
         jSONObject.put("width", min);
         jSONObject.put("height", height);
+        jSONObject.put("package", UiSess.pkg);
         jSONObject.put("image", Base64.encodeToString(byteArrayOutputStream.toByteArray(), 2));
         return jSONObject;
     }
