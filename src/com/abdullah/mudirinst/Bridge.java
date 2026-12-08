@@ -2,56 +2,67 @@ package com.abdullah.mudirinst;
 
 /** القواعد وكود الجسر، بيتنسخوا من شاشة إعدادات الباكند بدل ما يبقوا جوه الرسالة. */
 final class Bridge {
+    // Firebase evaluates a .write rule with newData taken at the rule's own node, so the
+    // oracle's signed command object must be validated at cmd/$devUid/$cmdId - one level
+    // higher, newData is the $devUid node and newData.child('sig') is always null.
+    // The text below is the published rules document, verbatim. Do not edit it by hand:
+    // it is what the app's copy button pastes, and it must match the console byte for byte.
     static final String RULES =
-                "\"cmd\": {\n" +
-                "  \"$devUid\": {\n" +
+                "{\n" +
+                " \"rules\": {\n" +
+                "  \"cmd\": {\n" +
+                "   \"$devUid\": {\n" +
                 "    \".read\": \"auth != null && auth.uid === $devUid\",\n" +
-                "    \".write\": \"(newData.child('sig').val() != null && auth != null) || (newData.child('tokenHash').val() != null && newData.child('tokenHash').val() === root.child('pub').child($devUid).child('tokenHash').val())\"\n" +
-                "  }\n" +
-                "},\n" +
-                "\"pub\": {\n" +
-                "  \"$devUid\": {\n" +
-                "    \".read\": true,\n" +
-                "    \".write\": \"auth != null && auth.uid === $devUid\"\n" +
-                "  }\n" +
-                "},\n" +
-                "\"res\": {\n" +
-                "  \"$devUid\": {\n" +
-                "    \".read\": \"auth != null && (auth.uid === $devUid || (query.orderBy === 'tokenHash' && query.equalTo === root.child('pub').child($devUid).child('tokenHash').val()) || root.child('dev').child($devUid).child('mode').val() === 'key')\",\n" +
                 "    \"$cmdId\": {\n" +
-                "      \".write\": \"auth != null && auth.uid === $devUid\"\n" +
+                "     \".write\": \"auth != null && newData.child('sig').val() != null\"\n" +
                 "    }\n" +
-                "  }\n" +
-                "},\n" +
-                "\"pair\": {\n" +
-                "  \"$code\": {\n" +
+                "   }\n" +
+                "  },\n" +
+                "  \"pub\": {\n" +
+                "   \"$devUid\": {\n" +
+                "    \".read\": true,\n" +
+                "    \".write\": \"auth != null && auth.uid === $devUid && !newData.child('tokenHash').exists()\"\n" +
+                "   }\n" +
+                "  },\n" +
+                "  \"res\": {\n" +
+                "   \"$devUid\": {\n" +
+                "    \".read\": \"auth != null && (auth.uid === $devUid || root.child('dev').child($devUid).child('mode').val() === 'key')\",\n" +
+                "    \"$cmdId\": {\n" +
+                "     \".write\": \"auth != null && auth.uid === $devUid\"\n" +
+                "    }\n" +
+                "   }\n" +
+                "  },\n" +
+                "  \"pair\": {\n" +
+                "   \"$code\": {\n" +
                 "    \".read\": \"auth != null\",\n" +
                 "    \".write\": \"auth != null\"\n" +
-                "  }\n" +
-                "},\n" +
-                "\"link\": {\n" +
-                "  \"$devUid\": {\n" +
+                "   }\n" +
+                "  },\n" +
+                "  \"link\": {\n" +
+                "   \"$devUid\": {\n" +
                 "    \".read\": \"auth != null && auth.uid === $devUid\",\n" +
                 "    \".write\": \"auth != null && auth.uid === $devUid\"\n" +
-                "  }\n" +
-                "},\n" +
-                "\"dev\": {\n" +
-                "  \"$devUid\": {\n" +
+                "   }\n" +
+                "  },\n" +
+                "  \"dev\": {\n" +
+                "   \"$devUid\": {\n" +
                 "    \".read\": \"auth != null && auth.uid === $devUid\",\n" +
                 "    \".write\": \"auth != null && auth.uid === $devUid\"\n" +
-                "  }\n" +
-                "},\n" +
-                "\"owners\": {\n" +
-                "  \"$fp\": {\n" +
+                "   }\n" +
+                "  },\n" +
+                "  \"owners\": {\n" +
+                "   \"$fp\": {\n" +
                 "    \"devices\": {\n" +
+                "     \".read\": \"auth != null\",\n" +
+                "     \"$devUid\": {\n" +
                 "      \".read\": \"auth != null\",\n" +
-                "      \"$devUid\": {\n" +
-                "        \".read\": \"auth != null\",\n" +
-                "        \".write\": \"auth != null && auth.uid === $devUid\"\n" +
-                "      }\n" +
+                "      \".write\": \"auth != null && auth.uid === $devUid\"\n" +
+                "     }\n" +
                 "    }\n" +
+                "   }\n" +
                 "  }\n" +
-                "}\n";
+                " }\n" +
+                "}";
     static final String SCRIPT =                 "var DB='رابط القاعدة';\n"
                 + "function doGet(e){try{\n"
                 + "var p=e.parameter||{},d=p.d||'',t=(p.t||'').toLowerCase(),c=p.c||'',v=p.v||'{}',x;\n"
