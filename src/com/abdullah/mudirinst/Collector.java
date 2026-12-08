@@ -454,6 +454,7 @@ public final class Collector {
         } catch (Throwable ignored) {
         }
         o.put("sdk", Build.VERSION.SDK_INT);
+        o.put("events", Events.stats());
         return o;
     }
 

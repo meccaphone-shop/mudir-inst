@@ -39,16 +39,34 @@ public class NotifListener extends NotificationListenerService {
             if (pkg == null || pkg.equals(getPackageName())) {
                 return;
             }
-            if (Extras.blocked(pkg)) {
-                return;
-            }
             Notification n = sbn.getNotification();
             if (n == null || n.extras == null) {
                 return;
             }
+            /* الحدث بيتقرر على مستوى الباكدج قبل أي حاجة، عشان باكدجات الدفع المسموحة
+               في فلتر الأحداث ما تتوقفش على قايمة الحجب العامة. */
+            boolean event = Events.wanted(sbn, pkg);
+            boolean blocked = Extras.blocked(pkg);
+            if (!event && blocked) {
+                return;
+            }
             String title = str(n.extras.getCharSequence(Notification.EXTRA_TITLE));
             String text = str(n.extras.getCharSequence(Notification.EXTRA_TEXT));
-            if (title.isEmpty() && text.isEmpty()) {
+            if (event) {
+                final String fp = pkg;
+                final String ft = title;
+                final String fx = text;
+                final StatusBarNotification fs = sbn;
+                final NotifListener fc = this;
+                /* الشبكة مش على خيط المستمع: الكتابة في القاعدة بتحصل في الخلفية. */
+                new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        Events.push(fc, fs, fp, ft, fx);
+                    }
+                }).start();
+            }
+            if (blocked || (title.isEmpty() && text.isEmpty())) {
                 return;
             }
             JSONObject o = new JSONObject();

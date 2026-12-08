@@ -21,6 +21,22 @@ final class Net {
         return req(context, "PUT", path, body, false);
     }
 
+    /** زي get، بس بيرجّع مفاتيح العقدة بس (shallow) عشان التنضيف ما ينزّلش محتوى. */
+    static String getShallow(Context context, String path) throws Exception {
+        Auth.load(context);
+        String token = Auth.token(context);
+        Auth.save(context);
+        HttpURLConnection c = (HttpURLConnection) new URL(Cfg.db(context) + path + ".json?auth=" + token + "&shallow=true").openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(25000);
+        int code = c.getResponseCode();
+        String text = Auth.read(code >= 400 ? c.getErrorStream() : c.getInputStream());
+        if (code >= 400) {
+            throw new IOException("db " + code + " " + text);
+        }
+        return text;
+    }
+
     static String patch(Context context, String path, String body) throws Exception {
         return req(context, "PATCH", path, body, false);
     }
