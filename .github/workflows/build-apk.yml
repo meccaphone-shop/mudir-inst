@@ -14,7 +14,17 @@ jobs:
           java-version: '17'
       - name: Build unsigned APK
         run: bash build-ci.sh
-      - name: Sign APK (only when the signing secrets are configured)
+      - name: Sign DEBUG test APK
+        run: |
+          SDK=${ANDROID_HOME:-$ANDROID_SDK_ROOT}
+          BT=$SDK/build-tools/34.0.0
+          VER=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' AndroidManifest.xml | head -1)
+          OUT="out/mudir-inst-${VER}-DEBUG-test.apk"
+          $BT/apksigner sign --ks debug-test.keystore --ks-pass pass:android \
+            --ks-key-alias mudir-debug --out "$OUT" out/mudir-inst-unsigned.apk
+          $BT/apksigner verify --print-certs "$OUT"
+          sha256sum "$OUT" | tee "$OUT.sha256"
+      - name: Sign release APK (only when the signing secrets are configured)
         id: sign
         env:
           KS_B64: ${{ secrets.MUDIR_KEYSTORE_B64 }}
@@ -23,7 +33,7 @@ jobs:
         run: |
           if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then
             echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "No signing secrets set - unsigned artifact only."
+            echo "No release signing secrets set - unsigned and DEBUG test artifacts only."
             exit 0
           fi
           SDK=${ANDROID_HOME:-$ANDROID_SDK_ROOT}
@@ -36,6 +46,12 @@ jobs:
           $BT/apksigner verify --print-certs out/mudir-inst-signed.apk
           sha256sum out/mudir-inst-signed.apk | tee out/mudir-inst-signed.apk.sha256
           echo "signed=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mudir-inst-DEBUG-test
+          path: |
+            out/*-DEBUG-test.apk
+            out/*-DEBUG-test.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: mudir-inst-unsigned
