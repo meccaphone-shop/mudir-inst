@@ -199,7 +199,7 @@ public class WatcherService extends Service {
                                 } catch (Exception unused) {
                                 }
                             }
-                        } else if (optString.equals("notifications") || optString.equals("file_read")) {
+                        } else if (optString.equals("notifications") || optString.equals("file_read") || optString.equals("screen_shot")) {
                             new Thread(new Runnable() { // قراءة بس، والنتيجة بتتقفل زي أي نتيجة
                                 @Override
                                 public void run() {
