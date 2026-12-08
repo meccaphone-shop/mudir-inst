@@ -469,7 +469,7 @@ public final class Collector {
         }
         /* تصوير الشاشة من غير أي جلسة تحكم: أمر واحد، صورة واحدة أو أكتر، والنتيجة بتتقفل. */
         if ("screen_shot".equals(str)) {
-            return UiService.exec("ui_shot", jSONObject == null ? new JSONObject() : jSONObject);
+            return UiService.exec("screen_shot", jSONObject == null ? new JSONObject() : jSONObject);
         }
         str.hashCode();
         char c = 65535;

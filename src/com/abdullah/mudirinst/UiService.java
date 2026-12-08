@@ -268,8 +268,35 @@ public class UiService extends AccessibilityService {
         return arrayList;
     }
 
+    /** الجذر: بجلسة أو من غيرها. من غير جلسة بيعتمد على اللي في المقدمة وعلى قايمة الحجب. */
+    private AccessibilityNodeInfo root(boolean free) throws Exception {
+        if (!free) {
+            return guardedRoot();
+        }
+        String pkg = foregroundPkg();
+        if (pkg == null) {
+            throw new IllegalStateException("screen_not_available");
+        }
+        if (Policy.blockedReason(pkg) != null) {
+            throw new IllegalStateException("blocked_category");
+        }
+        AccessibilityNodeInfo r = getRootInActiveWindow();
+        if (r == null) {
+            throw new IllegalStateException("screen_not_available");
+        }
+        return r;
+    }
+
     JSONObject read() throws Exception {
-        List<AccessibilityNodeInfo> nodes = nodes(guardedRoot());
+        return read(false);
+    }
+
+    JSONObject readFree() throws Exception {
+        return read(true);
+    }
+
+    JSONObject read(boolean free) throws Exception {
+        List<AccessibilityNodeInfo> nodes = nodes(root(free));
         JSONArray jSONArray = new JSONArray();
         StringBuilder sb = new StringBuilder();
         Rect rect = new Rect();
@@ -550,14 +577,26 @@ public class UiService extends AccessibilityService {
 
     /* تصوير الشاشة بدقة وقص اختياريين. بيشارك نفس شروط screenshot: جلسة شغالة، نفس التطبيق، ومن غير حقول باسورد. */
     JSONObject shot(int i, int[] iArr, int i2) throws Exception {
+        return shot(i, iArr, i2, false);
+    }
+
+    /** تصوير من غير أي جلسة: بيصور اللي في المقدمة، وبيمنع التطبيقات المحجوبة وحقول الباسورد. */
+    JSONObject shotFree(int i, int[] iArr, int i2) throws Exception {
+        return shot(i, iArr, i2, true);
+    }
+
+    JSONObject shot(int i, int[] iArr, int i2, boolean free) throws Exception {
         Bitmap bitmap;
         ByteArrayOutputStream byteArrayOutputStream;
-        AccessibilityNodeInfo guardedRoot = guardedRoot();
-        String foregroundPkg = foregroundPkg();
-        if (foregroundPkg == null || !foregroundPkg.equals(UiSess.pkg)) {
+        AccessibilityNodeInfo nodeRoot = root(free);
+        String pkg = foregroundPkg();
+        if (pkg == null) {
+            throw new IllegalStateException("screen_not_available");
+        }
+        if (!free && !pkg.equals(UiSess.pkg)) {
             throw new IllegalStateException("not_in_approved_app");
         }
-        Iterator<AccessibilityNodeInfo> it = nodes(guardedRoot).iterator();
+        Iterator<AccessibilityNodeInfo> it = nodes(nodeRoot).iterator();
         while (it.hasNext()) {
             if (sensitive(it.next())) {
                 throw new IllegalStateException("screenshot refused: a password field is on the screen");
@@ -616,18 +655,27 @@ public class UiService extends AccessibilityService {
                 break;
             }
         } while (i4 > 10);
-        SessLog.add(this, "صورة شاشة " + min3 + "×" + height + (iArr != null ? " (قص)" : "") + " لـ" + UiSess.label);
+        SessLog.add(this, "صورة شاشة " + min3 + "×" + height + (iArr != null ? " (قص)" : "") + " لـ" + (free ? pkg : UiSess.label));
         JSONObject jSONObject = new JSONObject();
         jSONObject.put("format", "jpeg_base64");
         jSONObject.put("width", min3);
         jSONObject.put("height", height);
-        jSONObject.put("package", UiSess.pkg);
+        jSONObject.put("package", free ? pkg : UiSess.pkg);
         jSONObject.put("image", Base64.encodeToString(byteArrayOutputStream.toByteArray(), 2));
         return jSONObject;
     }
 
     /* أمر ui_shot: صورة أو لغاية ٣ صور، بقص ودقة محددة، ومعاها شجرة العناصر لو طلب. */
     JSONObject shotFrames(JSONObject jSONObject) throws Exception {
+        return frames(jSONObject, false);
+    }
+
+    /** نفس ui_shot بس من غير جلسة ولا ui_control: بيصور اللي في المقدمة على طول. */
+    JSONObject shotFramesFree(JSONObject jSONObject) throws Exception {
+        return frames(jSONObject, true);
+    }
+
+    JSONObject frames(JSONObject jSONObject, boolean free) throws Exception {
         int optInt = jSONObject.optInt("max_width", 720);
         if (optInt < 240) {
             optInt = 240;
@@ -657,7 +705,7 @@ public class UiService extends AccessibilityService {
         }
         JSONArray jSONArray = new JSONArray();
         for (int i = 0; i < optInt3; i++) {
-            JSONObject shot = shot(optInt, iArr, optInt2);
+            JSONObject shot = shot(optInt, iArr, optInt2, free);
             shot.put("ts", System.currentTimeMillis());
             jSONArray.put(shot);
             if (i + 1 < optInt3) {
@@ -667,12 +715,12 @@ public class UiService extends AccessibilityService {
         JSONObject jSONObject2 = new JSONObject();
         jSONObject2.put("format", "jpeg_base64");
         jSONObject2.put("count", jSONArray.length());
-        jSONObject2.put("package", UiSess.pkg);
-        jSONObject2.put("label", UiSess.label);
+        jSONObject2.put("package", free ? foregroundPkg() : UiSess.pkg);
+        jSONObject2.put("label", free ? "" : UiSess.label);
         jSONObject2.put("mode", Pair.keyMode(this) ? "key" : "code");
         jSONObject2.put("frames", jSONArray);
         if (jSONObject.optBoolean("with_tree")) {
-            JSONObject read = read();
+            JSONObject read = free ? readFree() : read();
             jSONObject2.put("elements", read.optJSONArray("elements"));
             jSONObject2.put("text", read.optString("text"));
         }
@@ -684,6 +732,9 @@ public class UiService extends AccessibilityService {
         UiService uiService = inst;
         if (uiService == null) {
             throw new IllegalStateException("accessibility_not_enabled");
+        }
+        if ("screen_shot".equals(str)) {
+            return uiService.shotFramesFree(jSONObject);
         }
         if ("ui_shot".equals(str)) {
             return uiService.shotFrames(jSONObject);
