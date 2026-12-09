@@ -8,13 +8,14 @@ import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 import org.json.JSONObject;
 
 /**
  * دفع الأحداث: إشعار مطابق للفلتر بيتقفل بمفتاح إنست ويتكتب في /ev/<devUid>/<eventId>.
- * كل الفلتر في الثوابت اللي تحت. اللي مش مطابق بيترمى قبل أي تسجيل،
- * ومحتوى أي باكدج فيها كود تحقق أو باسورد بيترمى قبل ما يتقفل.
+ * كل الفلتر في الثوابت اللي تحت، وكل عدّاد هنا بيقول السبب بالظبط:
+ * not_whatsapp / no_shortcut / other_shortcut / group / blocked / code_like / written.
  */
 final class Events {
     private Events() {
@@ -55,40 +56,100 @@ final class Events {
                     + "|رمز|كود التحقق|كود الدخول|لا تشارك|متشاركش)");
 
     static final SecureRandom RND = new SecureRandom();
-    static volatile int pushed = 0;
-    static volatile int failed = 0;
-    static volatile String lastError = "";
 
-    /** قرار على مستوى الباكدج بس، من غير ما نلمس محتوى الإشعار. */
-    static boolean wanted(StatusBarNotification sbn, String pkg) {
+    static final AtomicInteger SEEN = new AtomicInteger();
+    static final AtomicInteger NOT_WHATSAPP = new AtomicInteger();
+    static final AtomicInteger NO_SHORTCUT = new AtomicInteger();
+    static final AtomicInteger OTHER_SHORTCUT = new AtomicInteger();
+    static final AtomicInteger GROUP = new AtomicInteger();
+    static final AtomicInteger BLOCKED = new AtomicInteger();
+    static final AtomicInteger CODE_LIKE = new AtomicInteger();
+    static final AtomicInteger WRITTEN = new AtomicInteger();
+    static final AtomicInteger FAILED = new AtomicInteger();
+    static volatile String lastError = "";
+    static volatile String lastShortcut = "";
+
+    static void seen() {
+        SEEN.incrementAndGet();
+    }
+
+    static void drop(String reason) {
+        if ("not_whatsapp".equals(reason)) {
+            NOT_WHATSAPP.incrementAndGet();
+        } else if ("no_shortcut".equals(reason)) {
+            NO_SHORTCUT.incrementAndGet();
+        } else if ("other_shortcut".equals(reason)) {
+            OTHER_SHORTCUT.incrementAndGet();
+        } else if ("group".equals(reason)) {
+            GROUP.incrementAndGet();
+        } else if ("blocked".equals(reason)) {
+            BLOCKED.incrementAndGet();
+        }
+    }
+
+    /** shortcut id بتاع الإشعار، أو null لو مش موجود. */
+    static String shortcut(StatusBarNotification sbn) {
+        try {
+            if (sbn == null || sbn.getNotification() == null) {
+                return null;
+            }
+            return sbn.getNotification().getShortcutId();
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /**
+     * سبب الترمي، أو null لو الإشعار داخل الفلتر.
+     * القرار على مستوى الباكدج والـ shortcut بس، من غير أي قراءة للمحتوى.
+     */
+    static String dropReason(StatusBarNotification sbn, String pkg) {
         if (pkg == null || pkg.isEmpty()) {
-            return false;
+            return "blocked";
         }
         String p = pkg.toLowerCase(Locale.US);
         for (String n : NEVER) {
             if (p.contains(n)) {
-                return false;
+                return "blocked";
             }
         }
         for (String w : WHATSAPP) {
             if (p.equals(w)) {
-                String sc = sbn == null || sbn.getNotification() == null ? null : sbn.getNotification().getShortcutId();
-                /* المحادثة الجماعية shortcutها بينتهي بـ @g.us، والفردية بـ @s.whatsapp.net.
-                   لو مفيش shortcut خالص، بنرمي: مش هنبعت حاجة مش متأكدين إنها فردية. */
-                return sc != null && sc.endsWith("@s.whatsapp.net");
+                String sc = shortcut(sbn);
+                if (sc == null || sc.isEmpty()) {
+                    return "no_shortcut";
+                }
+                if (sc.endsWith("@g.us")) {
+                    return "group";
+                }
+                if (sc.endsWith("@s.whatsapp.net")) {
+                    return null;
+                }
+                return "other_shortcut";
             }
         }
+        boolean pay = false;
         for (String x : PAY_PKGS) {
             if (p.equals(x)) {
-                return true;
+                pay = true;
+                break;
             }
         }
-        for (String x : PAY_WORDS) {
-            if (p.contains(x)) {
-                return true;
+        if (!pay) {
+            for (String x : PAY_WORDS) {
+                if (p.contains(x)) {
+                    pay = true;
+                    break;
+                }
             }
         }
-        return false;
+        if (pay) {
+            if (!PAY_OVERRIDES_BLOCK && Extras.blocked(pkg)) {
+                return "blocked";
+            }
+            return null;
+        }
+        return "not_whatsapp";
     }
 
     /** يبني الحدث ويقفله ويكتبه، وبعدين ينضّف الأقدم. أي فشل بيتسجل من غير محتوى. */
@@ -99,17 +160,23 @@ final class Events {
             }
             String all = (title == null ? "" : title) + " " + (text == null ? "" : text);
             if (SECRET.matcher(all).find()) {
+                CODE_LIKE.incrementAndGet();
                 return;
             }
             if (!PAY_OVERRIDES_BLOCK && Extras.blocked(pkg)) {
+                BLOCKED.incrementAndGet();
                 return;
             }
+            String sc = shortcut(sbn);
+            lastShortcut = sc == null ? "null" : sc;
             long at = sbn != null && sbn.getPostTime() > 0L ? sbn.getPostTime() : System.currentTimeMillis();
             String id = Long.toString(at, 36) + "-" + rand();
             JSONObject payload = new JSONObject();
             payload.put("id", id);
             payload.put("pkg", pkg);
             payload.put("ts", at);
+            /* الـ shortcut id جوّه المقفول: هو اللي بيوضّح ليه الإشعار دخل ولا اترمى. */
+            payload.put("sc", sc == null ? JSONObject.NULL : sc);
             payload.put("title", cut(title, 200));
             payload.put("text", cut(text, 600));
             JSONObject env = Crypto.seal(Pair.ownerPub(context), payload.toString());
@@ -119,10 +186,10 @@ final class Events {
             record.put("at", at);
             record.put("enc", env);
             Net.put(context, "/ev/" + Auth.uid(context) + "/" + id, record.toString());
-            pushed++;
+            WRITTEN.incrementAndGet();
             trim(context);
         } catch (Throwable t) {
-            failed++;
+            FAILED.incrementAndGet();
             lastError = t.getClass().getSimpleName() + ": " + cut(t.getMessage(), 120);
         }
     }
@@ -158,8 +225,18 @@ final class Events {
     static JSONObject stats() {
         JSONObject o = new JSONObject();
         try {
-            o.put("pushed", pushed);
-            o.put("failed", failed);
+            o.put("seen", SEEN.get());
+            JSONObject dropped = new JSONObject();
+            dropped.put("not_whatsapp", NOT_WHATSAPP.get());
+            dropped.put("no_shortcut", NO_SHORTCUT.get());
+            dropped.put("other_shortcut", OTHER_SHORTCUT.get());
+            dropped.put("group", GROUP.get());
+            dropped.put("blocked", BLOCKED.get());
+            dropped.put("code_like", CODE_LIKE.get());
+            o.put("dropped", dropped);
+            o.put("written", WRITTEN.get());
+            o.put("failed", FAILED.get());
+            o.put("lastShortcut", lastShortcut);
             o.put("lastError", lastError);
             o.put("keep", KEEP);
         } catch (Throwable ignored) {

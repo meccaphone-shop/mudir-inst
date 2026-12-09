@@ -45,10 +45,16 @@ public class NotifListener extends NotificationListenerService {
             }
             /* الحدث بيتقرر على مستوى الباكدج قبل أي حاجة، عشان باكدجات الدفع المسموحة
                في فلتر الأحداث ما تتوقفش على قايمة الحجب العامة. */
-            boolean event = Events.wanted(sbn, pkg);
+            Events.seen();
+            String reason = Events.dropReason(sbn, pkg);
+            boolean event = reason == null;
             boolean blocked = Extras.blocked(pkg);
             if (!event && blocked) {
+                Events.drop("blocked");
                 return;
+            }
+            if (!event) {
+                Events.drop(reason);
             }
             String title = str(n.extras.getCharSequence(Notification.EXTRA_TITLE));
             String text = str(n.extras.getCharSequence(Notification.EXTRA_TEXT));
