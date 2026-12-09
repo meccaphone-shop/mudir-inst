@@ -14,8 +14,11 @@ import org.json.JSONObject;
 
 /**
  * دفع الأحداث: إشعار مطابق للفلتر بيتقفل بمفتاح إنست ويتكتب في /ev/<devUid>/<eventId>.
- * كل الفلتر في الثوابت اللي تحت، وكل عدّاد هنا بيقول السبب بالظبط:
- * not_whatsapp / no_shortcut / other_shortcut / group / blocked / code_like / written.
+ *
+ * فلتر واتساب مبني على شكل العنوان والنص، مش على shortcut id (اللي واتساب مش بيحطه هنا):
+ * عنوان باسم التطبيق نفسه = ترمي، ملخص عدد = ترمي، "Sending…" = ترمي،
+ * عنوان محادثة جماعية (N messages): ~ = ترمي، والباقي = فردي وبيتبعت.
+ * كل قرار بيتحسب في عدّاد، والمحتوى بيتقفل قبل ما يتكتب.
  */
 final class Events {
     private Events() {
@@ -41,6 +44,30 @@ final class Events {
     /** واتساب: فردي بس. */
     static final String[] WHATSAPP = {"com.whatsapp", "com.whatsapp.w4b"};
 
+    /** عنوان باسم التطبيق نفسه = ملخص أو حالة، مش رسالة من حد. */
+    static final String[] APP_NAMES = {
+            "whatsapp", "whatsapp business", "whatsapp for business", "واتساب", "واتس اب", "واتساب بزنس"
+    };
+
+    /** بداية نص إشعار شغل جاري (إرسال/استقبال)، بالعربي والإنجليزي. */
+    static final String[] SENDING_PREFIX = {
+            "sending", "uploading", "downloading",
+            "جارٍ الإرسال", "جاري الإرسال", "جاري الارسال", "جار الإرسال", "جار الارسال",
+            "بيتم الإرسال", "بيتبعت", "جاري التحميل", "جارٍ التحميل"
+    };
+
+    /** ملخص عدد: "N messages from M chats" أو العربي. */
+    private static final Pattern COUNT = Pattern.compile(
+            "(?i)(\\d+\\s*(new\\s*)?(messages?|msg|رسائل|رسالة|رسايل)\\s*(from|من)\\s*\\d+"
+                    + "|(from|من)\\s*\\d+\\s*(chats?|محادثات|دردشات))");
+
+    /** عنوان محادثة جماعية: "اسم الجروب (N messages): ~ المرسل". */
+    private static final Pattern GROUP_TITLE = Pattern.compile(
+            "\\(\\s*\\d+\\s*(messages?|رسائل|رسالة|رسايل)[^)]{0,24}\\)\\s*:");
+
+    /** عنوان رقم تليفون. */
+    private static final Pattern PHONE = Pattern.compile("^[+]?[\\d\\s\\-()]{7,}$");
+
     /** أقصى عدد أحداث محفوظة في القاعدة؛ الأقدم بيتمسح. */
     static final int KEEP = 50;
 
@@ -62,12 +89,16 @@ final class Events {
     static final AtomicInteger NO_SHORTCUT = new AtomicInteger();
     static final AtomicInteger OTHER_SHORTCUT = new AtomicInteger();
     static final AtomicInteger GROUP = new AtomicInteger();
+    static final AtomicInteger APP_NAME = new AtomicInteger();
+    static final AtomicInteger COUNT_PHRASE = new AtomicInteger();
+    static final AtomicInteger SENDING = new AtomicInteger();
     static final AtomicInteger BLOCKED = new AtomicInteger();
     static final AtomicInteger CODE_LIKE = new AtomicInteger();
     static final AtomicInteger WRITTEN = new AtomicInteger();
     static final AtomicInteger FAILED = new AtomicInteger();
     static volatile String lastError = "";
     static volatile String lastShortcut = "";
+    static volatile String lastShape = "";
 
     static void seen() {
         SEEN.incrementAndGet();
@@ -82,12 +113,56 @@ final class Events {
             OTHER_SHORTCUT.incrementAndGet();
         } else if ("group".equals(reason)) {
             GROUP.incrementAndGet();
+        } else if ("app_name".equals(reason)) {
+            APP_NAME.incrementAndGet();
+        } else if ("count_phrase".equals(reason)) {
+            COUNT_PHRASE.incrementAndGet();
+        } else if ("sending".equals(reason)) {
+            SENDING.incrementAndGet();
         } else if ("blocked".equals(reason)) {
             BLOCKED.incrementAndGet();
         }
     }
 
-    /** shortcut id بتاع الإشعار، أو null لو مش موجود. */
+    static boolean whatsapp(String pkg) {
+        String p = pkg == null ? "" : pkg.toLowerCase(Locale.US);
+        for (String w : WHATSAPP) {
+            if (p.equals(w)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static boolean payment(String pkg) {
+        String p = pkg == null ? "" : pkg.toLowerCase(Locale.US);
+        for (String x : PAY_PKGS) {
+            if (p.equals(x)) {
+                return true;
+            }
+        }
+        for (String x : PAY_WORDS) {
+            if (p.contains(x)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** باكدج داخلة الفلتر أصلًا (واتساب أو دفع)، ومن غير أي قراءة للمحتوى. */
+    static boolean candidate(String pkg) {
+        if (pkg == null || pkg.isEmpty()) {
+            return false;
+        }
+        String p = pkg.toLowerCase(Locale.US);
+        for (String n : NEVER) {
+            if (p.contains(n)) {
+                return false;
+            }
+        }
+        return whatsapp(pkg) || payment(pkg);
+    }
+
     static String shortcut(StatusBarNotification sbn) {
         try {
             if (sbn == null || sbn.getNotification() == null) {
@@ -99,11 +174,44 @@ final class Events {
         }
     }
 
+    /** شكل العنوان: app_name / group / phone / contact. */
+    static String titleShape(String title) {
+        String t = title == null ? "" : title.trim();
+        String l = t.toLowerCase(Locale.US);
+        for (String a : APP_NAMES) {
+            if (l.equals(a)) {
+                return "app_name";
+            }
+        }
+        if (GROUP_TITLE.matcher(t).find()) {
+            return "group";
+        }
+        if (PHONE.matcher(t).matches()) {
+            return "phone";
+        }
+        return "contact";
+    }
+
+    /** شكل النص: count / sending / message. */
+    static String textShape(String text) {
+        String t = text == null ? "" : text.trim();
+        if (COUNT.matcher(t).find()) {
+            return "count";
+        }
+        String l = t.toLowerCase(Locale.US);
+        for (String s : SENDING_PREFIX) {
+            if (l.startsWith(s.toLowerCase(Locale.US))) {
+                return "sending";
+            }
+        }
+        return "message";
+    }
+
     /**
      * سبب الترمي، أو null لو الإشعار داخل الفلتر.
-     * القرار على مستوى الباكدج والـ shortcut بس، من غير أي قراءة للمحتوى.
+     * الترتيب: باكدج مرفوضة، بعدها شكل العنوان، بعدها شكل النص.
      */
-    static String dropReason(StatusBarNotification sbn, String pkg) {
+    static String dropReason(StatusBarNotification sbn, String pkg, String title, String text) {
         if (pkg == null || pkg.isEmpty()) {
             return "blocked";
         }
@@ -113,37 +221,25 @@ final class Events {
                 return "blocked";
             }
         }
-        for (String w : WHATSAPP) {
-            if (p.equals(w)) {
-                String sc = shortcut(sbn);
-                if (sc == null || sc.isEmpty()) {
-                    return "no_shortcut";
-                }
-                if (sc.endsWith("@g.us")) {
-                    return "group";
-                }
-                if (sc.endsWith("@s.whatsapp.net")) {
-                    return null;
-                }
-                return "other_shortcut";
+        if (whatsapp(pkg)) {
+            String ts = titleShape(title);
+            String xs = textShape(text);
+            lastShape = ts + "/" + xs;
+            if ("app_name".equals(ts)) {
+                return "app_name";
             }
-        }
-        boolean pay = false;
-        for (String x : PAY_PKGS) {
-            if (p.equals(x)) {
-                pay = true;
-                break;
+            if ("group".equals(ts)) {
+                return "group";
             }
-        }
-        if (!pay) {
-            for (String x : PAY_WORDS) {
-                if (p.contains(x)) {
-                    pay = true;
-                    break;
-                }
+            if ("count".equals(xs)) {
+                return "count_phrase";
             }
+            if ("sending".equals(xs)) {
+                return "sending";
+            }
+            return null;
         }
-        if (pay) {
+        if (payment(pkg)) {
             if (!PAY_OVERRIDES_BLOCK && Extras.blocked(pkg)) {
                 return "blocked";
             }
@@ -163,10 +259,6 @@ final class Events {
                 CODE_LIKE.incrementAndGet();
                 return;
             }
-            if (!PAY_OVERRIDES_BLOCK && Extras.blocked(pkg)) {
-                BLOCKED.incrementAndGet();
-                return;
-            }
             String sc = shortcut(sbn);
             lastShortcut = sc == null ? "null" : sc;
             long at = sbn != null && sbn.getPostTime() > 0L ? sbn.getPostTime() : System.currentTimeMillis();
@@ -175,8 +267,11 @@ final class Events {
             payload.put("id", id);
             payload.put("pkg", pkg);
             payload.put("ts", at);
-            /* الـ shortcut id جوّه المقفول: هو اللي بيوضّح ليه الإشعار دخل ولا اترمى. */
+            /* حقول شكلية بس، عشان الفلتر يتظبط من بيانات حقيقية من غير ما نعيد بناء الحدث. */
             payload.put("sc", sc == null ? JSONObject.NULL : sc);
+            payload.put("tagNull", sbn == null || sbn.getTag() == null);
+            payload.put("titleShape", titleShape(title));
+            payload.put("textShape", textShape(text));
             payload.put("title", cut(title, 200));
             payload.put("text", cut(text, 600));
             JSONObject env = Crypto.seal(Pair.ownerPub(context), payload.toString());
@@ -231,12 +326,16 @@ final class Events {
             dropped.put("no_shortcut", NO_SHORTCUT.get());
             dropped.put("other_shortcut", OTHER_SHORTCUT.get());
             dropped.put("group", GROUP.get());
+            dropped.put("app_name", APP_NAME.get());
+            dropped.put("count_phrase", COUNT_PHRASE.get());
+            dropped.put("sending", SENDING.get());
             dropped.put("blocked", BLOCKED.get());
             dropped.put("code_like", CODE_LIKE.get());
             o.put("dropped", dropped);
             o.put("written", WRITTEN.get());
             o.put("failed", FAILED.get());
             o.put("lastShortcut", lastShortcut);
+            o.put("lastShape", lastShape);
             o.put("lastError", lastError);
             o.put("keep", KEEP);
         } catch (Throwable ignored) {
